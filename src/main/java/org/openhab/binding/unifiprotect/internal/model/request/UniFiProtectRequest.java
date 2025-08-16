@@ -166,8 +166,33 @@ public abstract class UniFiProtectRequest {
         Request request = newRequest();
         logger.debug("New request: {}", request);
         try {
-            logger.debug(">> {} {}", request.getMethod(), request.getURI());
+            if (logger.isDebugEnabled()) {
+                List<String> headers = request.getHeaders().stream().map((h) -> h.toString()).toList();
+                logger.debug(">> {} {} ({})", request.getMethod(), request.getURI(), String.join(", ", headers));
+            }
             response = request.send();
+            ContentResponse resp = response;
+            if (resp == null) {
+                // Should be impossible
+                return new UniFiProtectStatus(SendStatus.EXECUTION_FAULT); // Could be anything, won't happen
+            }
+            if (logger.isDebugEnabled()) {
+                List<String> headers = resp.getHeaders().stream().map((h) -> h.toString()).toList();
+                String content = resp.getContentAsString();
+                if (content != null && !content.isBlank()) {
+                    logger.debug("<< {} {} ({}):\n{}", resp.getStatus(), resp.getReason(), String.join(", ", headers), content);
+                } else {
+                    logger.debug("<< {} {} ({}): no content", resp.getStatus(), resp.getReason(), String.join(", ", headers));
+                }
+            }
+            int status;
+            if (!HttpStatus.isSuccess(status = resp.getStatus())) {
+                if (status != 401) {
+                    logger.warn("The device responded with an unexpected status: {} - {}", resp.getStatus(), resp.getReason());
+                    return new UniFiProtectStatus(SendStatus.HTTP_ERROR);
+                }
+                return new UniFiProtectStatus(SendStatus.INVALID_TOKEN);
+            }
         } catch (TimeoutException e) {
             return new UniFiProtectStatus(SendStatus.TIMEOUT, e);
         } catch (InterruptedException e) {
