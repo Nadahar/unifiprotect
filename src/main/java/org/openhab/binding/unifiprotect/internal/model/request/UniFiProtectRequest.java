@@ -29,6 +29,8 @@ import org.eclipse.jetty.client.api.ContentProvider;
 import org.eclipse.jetty.client.api.ContentResponse;
 import org.eclipse.jetty.client.api.Request;
 import org.eclipse.jetty.client.util.StringContentProvider;
+import org.eclipse.jetty.http.HttpField;
+import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpMethod;
 import org.eclipse.jetty.http.HttpScheme;
 import org.eclipse.jetty.http.HttpStatus;
@@ -177,7 +179,11 @@ public abstract class UniFiProtectRequest {
                 return new UniFiProtectStatus(SendStatus.EXECUTION_FAULT); // Could be anything, won't happen
             }
             if (logger.isDebugEnabled()) {
-                List<String> headers = resp.getHeaders().stream().map((h) -> h.toString()).toList();
+                HttpFields headersfields = resp.getHeaders();
+                List<String> headers = headersfields.stream().map((h) -> h.toString()).toList();
+                HttpField contentTypeField = headersfields.getField("Content-Type");
+                String contentType = contentTypeField.getValue();
+                boolean postContent = !contentType.startsWith("image");
                 String content = resp.getContentAsString();
                 if (content != null && !content.isBlank()) {
                     logger.debug("<< {} {} ({}):\n{}", resp.getStatus(), resp.getReason(), String.join(", ", headers), content);
